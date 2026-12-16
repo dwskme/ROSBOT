@@ -32,6 +32,20 @@ flowchart LR
 
 ---
 
+## Model & Training Specs
+
+| Component | Details |
+| --- | --- |
+| **Architecture** | Lightweight 2-stage PyTorch U-Net (`64 → 128 → 256 → 128 → 64 → 1`, `Sigmoid`) |
+| **Input Resolution** | `256 × 256` RGB (YCrCb histogram equalization + Gaussian Blur + Albumentations) |
+| **Loss Function** | `0.5 × BCELoss + 0.5 × DiceLoss` (handles thin-lane class imbalance) |
+| **Optimizer & Epochs** | `Adam` (`lr = 1e-3`), `batch_size = 4`, `30 epochs` |
+| **Dataset & Pipeline** | ~26,000 custom frames annotated in CVAT (`cvat_parser.py` → `train.py` → `lane_unet.pth`) |
+
+> Original standalone training & dataset archive: [dwskme/trainmodel](https://github.com/dwskme/trainmodel)
+
+---
+
 ## ROS 2 Interface
 
 | Node | Subscribed Topics | Published Topics | Parameters |
