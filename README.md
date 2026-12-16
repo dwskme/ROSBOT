@@ -1,6 +1,10 @@
-# ROSBOT — Autonomous Lane-Following Robot (ROS 2 + PyTorch U-Net)
+# ROSBOT (Mator) — Autonomous Lane-Following Robot
 
-End-to-end computer vision and autonomous steering stack built for a **Wheeltec ROSbot / NVIDIA Jetson Nano** running **ROS 2**. Combines a custom-trained **PyTorch U-Net** semantic lane segmentation model with real-time ROS 2 perception, **PID steering control**, and live debug visualization.
+<p align="center">
+  <img src="assets/mator.jpg" alt="Mator — Autonomous Lane-Following ROSbot on Track" width="600">
+</p>
+
+End-to-end computer vision and autonomous steering stack built for **Mator** — a **Wheeltec ROSbot / NVIDIA Jetson Nano** running **ROS 2**. Combines a custom-trained **PyTorch U-Net** (~26,000-image dataset), an OpenCV preprocessing pipeline (**Gaussian Blur, Canny Edge Detection, Hough Line Transform**), and closed-loop **PID steering control**.
 
 ---
 
@@ -8,22 +12,23 @@ End-to-end computer vision and autonomous steering stack built for a **Wheeltec 
 
 ```mermaid
 flowchart LR
-    Cam["RGB Camera (sensor_msgs/Image)"] --> LF["lane_follower_node\n(PyTorch U-Net + CUDA)"]
+    Cam["RGB Camera (sensor_msgs/Image)"] --> LF["lane_follower_node\n(OpenCV + PyTorch U-Net / CUDA)"]
     LF -->|"/lane_center (Float32)"| SC["steering_controller_node\n(PID: kp=0.005, kd=0.002)"]
     Odom["/odom (Odometry)"] --> SC
     SC -->|"/cmd_vel (Twist)"| Base["Wheeltec / Jetson Nano Base"]
-    LF -->|"/lane_debug (Image)"| RQT["rqt_image_view"]
-    SC -->|"/steering_viz (Image)"| RQT
+    LF -->|"/lane_debug (Image)"| Viz["RViz & rqt_image_view"]
+    SC -->|"/steering_viz (Image)"| Viz
 ```
 
 ---
 
-## Key Features
+## Key Technical Highlights
 
-- **Real-Time U-Net Lane Segmentation**: Runs PyTorch U-Net inference on **Jetson Nano CUDA** (with automatic CPU fallback) to isolate lane markings and compute the lateral lane center offset.
-- **Closed-Loop PID Steering Control**: `steering_controller_node` fuses `/lane_center` and `/odom` through a tuned PID controller (`kp=0.005, ki=0.0, kd=0.002`) to publish smooth `/cmd_vel` (`geometry_msgs/Twist`) commands.
-- **Live Visual Telemetry**: Publishes segmented lane masks to `/lane_debug` and steering overlays to `/steering_viz`, auto-launched via `rqt_image_view` in `lane_follower.launch.py`.
-- **Complete Offline Training & Testing Pipeline**: Includes CVAT XML annotation parsing (`cvat_parser.py`), PyTorch training (`train.py`), and offline video inference (`test_video_inference.py`) so models can be iterated and validated without robot hardware.
+- **Custom U-Net Segmentation**: Trained on a custom **~26,000-image** lane dataset and deployed on **Jetson Nano CUDA** (with CPU fallback).
+- **Real-Time Image Preprocessing**: OpenCV pipeline combining **Gaussian Blur**, **Canny Edge Detection**, and **Hough Line Transform** alongside U-Net inference to extract stable lane centers.
+- **Closed-Loop PID Steering**: `steering_controller_node` fuses `/lane_center` and `/odom` through a custom PID controller (`kp=0.005, ki=0.0, kd=0.002`) publishing `/cmd_vel` (`geometry_msgs/Twist`).
+- **Live Telemetry & Visualization**: Real-time debugging via **RViz** and `rqt_image_view` on `/lane_debug` and `/steering_viz`.
+- **Offline Training & Video Inference**: Full CVAT XML parsing (`cvat_parser.py`), PyTorch training (`train.py`), and video validation (`test_video_inference.py`) without requiring robot hardware.
 
 ---
 
@@ -40,6 +45,7 @@ flowchart LR
 
 ```text
 ROSBOT/
+├── assets/mator.jpg                     # Robot on track
 ├── ros2_ws/
 │   └── src/
 │       └── rosbot_lane_follower_v2/     # Standard ROS 2 package (Jetson Nano / Wheeltec)
@@ -61,46 +67,44 @@ ROSBOT/
 │   ├── transforms.py
 │   ├── postprocess.py
 │   ├── utils.py
-│   └── test_video_inference.py          # Test trained weights offline on video files
+│   └── test_video_inference.py          # Validate weights on recorded video
 ├── experiments/
 │   └── lane_follower_node_modified.py   # Experimental node variant
 ├── requirements.txt
 └── .gitignore
 ```
 
-> **Note**: The original early prototype (`v2.py`, `train_unet.py`, raw sample frames) is preserved on branch `archive/v1-prototype`. Large datasets, videos, and `.pth` weights are excluded via `.gitignore` to keep the repository lightweight.
+> **Note**: The original early prototype (`v2.py`, `train_unet.py`, raw sample frames) is preserved on branch `archive/v1-prototype`. Large datasets, videos, and `.pth` weights are excluded via `.gitignore`.
 
 ---
 
 ## Deployment on Jetson Nano / Wheeltec ROSbot
 
-1. **Build the ROS 2 package** inside `ros2_ws/`:
-   ```bash
-   cd ros2_ws
-   colcon build --packages-select rosbot_lane_follower_v2
-   source install/setup.bash
-   ```
-2. **Place your trained weights** at `ros2_ws/src/rosbot_lane_follower_v2/models/lane_unet.pth` (or override `model_path` in `launch/lane_follower.launch.py`).
-3. **Launch the full perception + steering + visualization stack**:
-   ```bash
-   ros2 launch rosbot_lane_follower_v2 lane_follower.launch.py
-   ```
+```bash
+cd ros2_ws
+colcon build --packages-select rosbot_lane_follower_v2
+source install/setup.bash
+ros2 launch rosbot_lane_follower_v2 lane_follower.launch.py
+```
+
+Place trained weights at `ros2_ws/src/rosbot_lane_follower_v2/models/lane_unet.pth` (or override `model_path` in `lane_follower.launch.py`).
 
 ---
 
-## Offline Training & Video Inference (No Robot Required)
+## Offline Training & Video Inference
 
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
 
-# 1. Convert CVAT XML lane annotations into binary masks
 python training/cvat_parser.py
-
-# 2. Train the U-Net model (outputs lane_unet.pth)
 python training/train.py
-
-# 3. Validate trained weights on a recorded driving video
 python training/test_video_inference.py
 ```
+
+---
+
+## Team & Acknowledgments
+
+Built by **Samir K C**, **Kartik Wakekar**, **Abhishek Rawat**, and **Aayush Safi**, with guidance from **Prof. Dr.-Ing. habil. Ulrich Büker** and **Ramakrishnan Subramanian**.
