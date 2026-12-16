@@ -1,12 +1,10 @@
-import numpy as np
 import torch
 import torch.nn as nn
 
 
 class DoubleConv(nn.Module):
-    def __init__(self, in_ch, out_ch):
+    def __init__(self, in_ch: int, out_ch: int):
         super().__init__()
-        # rename from `self.double` to `self.conv`
         self.conv = nn.Sequential(
             nn.Conv2d(in_ch, out_ch, kernel_size=3, padding=1),
             nn.ReLU(inplace=True),
@@ -14,12 +12,12 @@ class DoubleConv(nn.Module):
             nn.ReLU(inplace=True),
         )
 
-    def forward(self, x):
-        return self.conv(x)  # use .conv here
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        return self.conv(x)
 
 
 class UNet(nn.Module):
-    def __init__(self, in_ch=3, out_ch=1):
+    def __init__(self, in_ch: int = 3, out_ch: int = 1):
         super().__init__()
         self.down1 = DoubleConv(in_ch, 64)
         self.pool1 = nn.MaxPool2d(2)
@@ -35,12 +33,11 @@ class UNet(nn.Module):
 
         self.out = nn.Conv2d(64, out_ch, kernel_size=1)
 
-    def forward(self, x):
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
         d1 = self.down1(x)
         d2 = self.down2(self.pool1(d1))
         b = self.bridge(self.pool2(d2))
 
         u2 = self.upconv2(torch.cat([self.up2(b), d2], dim=1))
         u1 = self.upconv1(torch.cat([self.up1(u2), d1], dim=1))
-
         return torch.sigmoid(self.out(u1))
