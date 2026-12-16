@@ -49,6 +49,7 @@ ROSBOT/
 ├── ros2_ws/
 │   └── src/
 │       └── rosbot_lane_follower_v2/     # Standard ROS 2 package (Jetson Nano / Wheeltec)
+│           ├── config/params.yaml       # PID gains, speed limits, watchdog timeout
 │           ├── launch/lane_follower.launch.py
 │           ├── models/check_model.py
 │           ├── rosbot_lane_follower_v2/
@@ -68,13 +69,15 @@ ROSBOT/
 │   ├── postprocess.py
 │   ├── utils.py
 │   └── test_video_inference.py          # Validate weights on recorded video
+├── tests/
+│   └── test_vision_and_control.py       # Unit tests for PID, lane center, post-processing
 ├── experiments/
 │   └── lane_follower_node_modified.py   # Experimental node variant
 ├── requirements.txt
 └── .gitignore
 ```
 
-> **Note**: The original early prototype (`v2.py`, `train_unet.py`, raw sample frames) is preserved on branch `archive/v1-prototype`. Large datasets, videos, and `.pth` weights are excluded via `.gitignore`.
+> **Branches**: `v2-hardware-tested` preserves the exact code that ran on the robot; `archive/v1-prototype` preserves the earliest prototype. Large datasets, videos, and `.pth` weights are excluded via `.gitignore`.
 
 ---
 
@@ -87,11 +90,11 @@ source install/setup.bash
 ros2 launch rosbot_lane_follower_v2 lane_follower.launch.py
 ```
 
-Place trained weights at `ros2_ws/src/rosbot_lane_follower_v2/models/lane_unet.pth` (or override `model_path` in `lane_follower.launch.py`).
+Place trained weights at `ros2_ws/src/rosbot_lane_follower_v2/models/lane_unet.pth` (or pass `model_path:=/path/to/lane_unet.pth`). PID gains, speed limits, and the `/lane_center` safety watchdog timeout can be tuned in `config/params.yaml`.
 
 ---
 
-## Offline Training & Video Inference
+## Offline Training, Inference & Tests
 
 ```bash
 python3 -m venv .venv
@@ -101,7 +104,24 @@ pip install -r requirements.txt
 python training/cvat_parser.py
 python training/train.py
 python training/test_video_inference.py
+
+# Run unit tests
+pytest tests/
 ```
+
+---
+
+## Engineering Trade-offs & Planned Improvements
+
+Built under limited time on Jetson Nano hardware, the initial focus was getting a reliable, observable closed-loop system running end-to-end:
+
+- **What worked well**: Decoupled ROS 2 perception and steering nodes via `/lane_center`, live `/lane_debug` & `/steering_viz` telemetry for rapid tuning, and multi-row lane-center smoothing with a centroid fallback.
+- **Recent cleanup**: Replaced hardcoded paths with `config/params.yaml` and package-relative resolution, added a `/lane_center` timeout safety watchdog, and added offline `pytest` unit tests.
+- **Planned improvements**:
+  - **TensorRT / ONNX (FP16) export** for higher inference FPS on Jetson Nano.
+  - **Unified shared module** for `transforms.py`, `postprocess.py`, and `utils.py` across `training/` and `ros2_ws/`.
+  - **Curvature-based adaptive speed** to slow down smoothly on sharp turns.
+  - **`ros2 bag` replay & Gazebo simulation** for automated end-to-end testing without physical robot hardware.
 
 ---
 

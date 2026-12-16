@@ -20,11 +20,16 @@ class LaneFollowerNode(Node):
         self.bridge = CvBridge()
         self.device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
-        # Model path - correct path for wheeltec user
+        # Resolve model path from ROS 2 parameter, falling back to package share/models/lane_unet.pth
+        default_model = os.path.join(
+            os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+            "models",
+            "lane_unet.pth",
+        )
         model_path = self.declare_parameter(
-            "model_path", 
-            "/home/wheeltec/ros_ws3/src/rosbot_lane_follower_v2/models/lane_unet.pth"  
-        ).get_parameter_value().string_value
+            "model_path",
+            default_model,
+        ).get_parameter_value().string_value or default_model
         
         self.get_logger().info(f"Loading model from: {model_path}")
 

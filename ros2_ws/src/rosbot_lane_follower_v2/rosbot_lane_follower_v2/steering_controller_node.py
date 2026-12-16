@@ -38,16 +38,22 @@ class SteeringControllerNode(Node):
         self.cmd_pub = self.create_publisher(Twist, '/cmd_vel', 10)
         self.viz_pub = self.create_publisher(Image, '/steering_viz', 10)  # Visualization
 
-        # Control parameters
-        self.pid = PID(kp=0.005, ki=0.0, kd=0.002)
+        # Control parameters (configurable via config/params.yaml)
+        kp = self.declare_parameter('kp', 0.005).get_parameter_value().double_value
+        ki = self.declare_parameter('ki', 0.0).get_parameter_value().double_value
+        kd = self.declare_parameter('kd', 0.002).get_parameter_value().double_value
+        self.pid = PID(kp=kp, ki=ki, kd=kd)
         self.last_time = time.time()
+        self.last_lane_msg_time = None
         self.image_width = 320  # Visualization width
         self.image_height = 240  # Visualization height
-        
+
         # Safety parameters
-        self.max_linear_speed = 0.3
-        self.max_angular_speed = 1.0
-        self.min_linear_speed = 0.05
+        self.max_linear_speed = self.declare_parameter('max_linear_speed', 0.3).get_parameter_value().double_value
+        self.max_angular_speed = self.declare_parameter('max_angular_speed', 1.0).get_parameter_value().double_value
+        self.min_linear_speed = self.declare_parameter('min_linear_speed', 0.05).get_parameter_value().double_value
+        self.watchdog_timeout = self.declare_parameter('watchdog_timeout_sec', 0.5).get_parameter_value().double_value
+        self.watchdog_timer = self.create_timer(0.1, self._watchdog_check)
         
         # State tracking
         self.last_center_x = None
@@ -173,7 +179,17 @@ class SteeringControllerNode(Node):
         cv2.putText(img, label, (graph_x, graph_y - 5), 
                    cv2.FONT_HERSHEY_SIMPLEX, 0.4, color, 1)
 
+    def _watchdog_check(self):
+        """Publish a zero-velocity stop command if /lane_center stops arriving."""
+        if self.last_lane_msg_time is None:
+            return
+        if (time.time() - self.last_lane_msg_time) > self.watchdog_timeout:
+            self.cmd_pub.publish(Twist())
+            self.current_speed = 0.0
+            self.current_steering = 0.0
+
     def lane_callback(self, msg):
+        self.last_lane_msg_time = time.time()
         center_x = msg.data
         self.last_center_x = center_x
         
