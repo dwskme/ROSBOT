@@ -1,0 +1,29 @@
+# ROS 2 build artifacts
+ros2_ws/build/
+ros2_ws/install/
+ros2_ws/log/
+build/
+install/
+log/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Large datasets, model weights, and media (keep repo lightweight)
+dataset/
+allimg/
+images/
+masks/
+*.pth
+*.pt
+*.onnx
+*.mp4
+*.avi
+
+# OS / Editors
+.DS_Store
+.vscode/
+.idea/
