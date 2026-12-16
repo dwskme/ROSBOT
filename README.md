@@ -1,7 +1,8 @@
 # ROSBOT (Mator) — Autonomous Lane-Following Robot
 
 <p align="center">
-  <img src="assets/mator.jpg" alt="Mator — Autonomous Lane-Following ROSbot on Track" width="600">
+  <img src="assets/mator.jpg" alt="Mator — Autonomous Lane-Following ROSbot on Track" width="420">
+  <img src="assets/demo.gif" alt="Mator Lane-Following Demo" width="420">
 </p>
 
 End-to-end computer vision and autonomous steering stack built for **Mator** — a **Wheeltec ROSbot / NVIDIA Jetson Nano** running **ROS 2**. Combines a custom-trained **PyTorch U-Net** (~26,000-image dataset), an OpenCV preprocessing pipeline (**Gaussian Blur, Canny Edge Detection, Hough Line Transform**), and closed-loop **PID steering control**.
